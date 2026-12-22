@@ -24,7 +24,7 @@ Satu shot = satu file HTML self-contained: **kit + blok SHOT**. Batasnya: dari `
 - Semua yang bergerak ditulis di `function shotAt(t)` — murni fungsi waktu. Jangan panggil random setelah cast dan kendaraan dibuat.
 - Tiap karakter baru: `sunify(root)`. Tiap kendaraan tiap frame: `v.view(camera)`.
 - Ekspor frame: `window.__draw(t, q)` mengembalikan JPEG 1080×1920 (renderer memakai pixel ratio 2). `window.__manual=1` mematikan loop untuk render.
-- three.js r128 sudah divendor di `vendor/three.min.js` (MIT). Jangan kembali ke CDN.
+- three.js r128 sudah divendor di `vendor/three.min.js` (MIT). Jangan kembali ke CDN atau memuat skrip dari jaringan.
 - Kit berisi: jalan + trotoar 1923, gedung dan papan, karakter depan/samping, Model T, wagon roti, kereta kuda + kuda. Era, kota, atau karakter lain = kerja kit baru: ganti bangunan, props, palet. Panduan fungsi kit: `references/KIT_NOTES.md`; palet: `references/palette.txt`; frame acuan gaya: `references/refs/`.
 - Contoh 6 shot final (Garrett Morgan) ada di `template/shots/` — pakai sebagai pola blok SHOT, bukan untuk ditiru isinya.
 
@@ -113,9 +113,17 @@ ffmpeg -v error -y -i exports/final.mp4 -vf "fps=2,scale=270:-1,tile=6x6" previe
 - [ ] `project.json` mencatat brief, shot list, font, musik + atribusi, dan versi.
 
 ## Aset dan lisensi
-- `template/fonts/ArchivoBlack.ttf` — Archivo Black, **SIL OFL 1.1** (`OFL.txt` disertakan). Jangan ganti font caption tanpa mengecek lebar baris.
-- `template/vendor/three.min.js` — three.js r128, MIT.
-- Kit asal: "Version 6" dari video YouTube *I Made a Ricks Clips Animation for $0*. Arsip prompt dua-AI lama dan paket Claude di `references/original/` — hanya rujukan, alur Muse tidak memakainya.
+- `template/fonts/ArchivoBlack.ttf` — Archivo Black, SIL OFL 1.1 (`OFL.txt` disertakan). Jangan ganti font caption tanpa mengecek lebar baris.
+- `template/vendor/three.min.js` — three.js r128, MIT. Teks lisensi wajib ikut bila file disalin.
+
+## Available connectors
+
+- Tidak ada connector wajib. Semua lokal: Chrome resmi, FFmpeg, faster-whisper di `$P/python-venv`.
+
+## Alternatives for better results
+
+- WebGL software terlalu lambat: turunkan resolusi uji untuk still dan laporkan, jangan ubah spesifikasi akhir tanpa izin.
+- Narasi belum ada: pakai rekaman pengguna atau naskah untuk ElevenLabs manual; jangan merender dengan suara yang tidak disetujui.
 - Suara narasi milik pengguna; musik wajib dari katalog yang diizinkan.
 
 ## Jangan
