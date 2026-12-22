@@ -1,0 +1,5 @@
+name: threejs_story_short
+title: "Story short Three.js gaya Ricks Clips"
+description: "Buat short cerita animasi vertikal 9:16 30-45 dtk dengan Three.js: karakter 2D flat bergaris tinta di dunia 3D toon, caption per kata, narator, musik. Kit siap pakai: jalan kota 1920-an, karakter, Model T, kereta kuda; tiap adegan = blok SHOT di atas kit. Dari cerita, timing kata, adegan, still, render, rakit, sampai loudness -14 LUFS."
+category: Media
+include_in_prompt: false

@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+work/
+previews/
+exports/
+assets/voice.mp3
+assets/music.mp3
+assets/words.json
+assets/captions.ass
+.DS_Store
