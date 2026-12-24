@@ -41,7 +41,7 @@ scene.add(new T.HemisphereLight(0xa9b6e6,0x8a7566,.9));
 const SUN=new T.Vector3(-.364,.588,.72);                              // direction TO the sun: low (36 deg), from the left, behind the camera
 const sun=new T.DirectionalLight(0xffc88a,1.45);
 sun.position.copy(SUN).multiplyScalar(110).add(new T.Vector3(0,0,-20));sun.target.position.set(0,0,-20);scene.add(sun,sun.target);
-sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
+sun.castShadow=true;const shadowSize=window.innerWidth<=360?512:window.innerWidth>=1080?1536:1024;sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
 Object.assign(sun.shadow.camera,{left:-66,right:66,top:66,bottom:-66,near:1,far:240});
 const lam=(o)=>new T.MeshLambertMaterial(o);
 const addM=(geo,mat,x,y,z,shadow=true)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m};
@@ -1073,11 +1073,11 @@ const pm=new T.ShaderMaterial({depthTest:false,depthWrite:false,
   coc=clamp(coc+pow(abs(vUv.y-.52)*1.7,2.)*.18,0.,1.);
   float nb=smoothstep(1.2,.5,d);
   float r=.6+coc*maxB+nb*maxB*2.4;vec3 s=vec3(0.);
-  for(int i=0;i<24;i++){float fi=float(i)+.5;float a=fi*2.39996;vec2 o=vec2(cos(a),sin(a))*sqrt(fi/24.)*r*px;s+=texture2D(tC,vUv+o).rgb;}
-  vec3 c=s/24.;
+  for(int i=0;i<8;i++){float fi=float(i)+.5;float a=fi*2.39996;vec2 o=vec2(cos(a),sin(a))*sqrt(fi/8.)*r*px;s+=texture2D(tC,vUv+o).rgb;}
+  vec3 c=s/8.;
   vec3 bl=vec3(0.);float sc=px.y*960.;
-  for(int i=0;i<12;i++){float a=float(i)*.5236;vec2 o=vec2(cos(a),sin(a))*28.*px*(sc>0.?1.:1.);vec3 q=texture2D(tC,vUv+o).rgb;bl+=max(q-vec3(.86),0.);q=texture2D(tC,vUv+o*.45).rgb;bl+=max(q-vec3(.86),0.);}
-  c+=bl/24.*vec3(1.5,1.12,.7);
+  for(int i=0;i<4;i++){float a=float(i)*1.5707963;vec2 o=vec2(cos(a),sin(a))*28.*px*(sc>0.?1.:1.);vec3 q=texture2D(tC,vUv+o).rgb;bl+=max(q-vec3(.86),0.);q=texture2D(tC,vUv+o*.45).rgb;bl+=max(q-vec3(.86),0.);}
+  c+=bl/8.*vec3(1.5,1.12,.7);
   float lu=dot(c,vec3(.3,.59,.11));
   vec3 sh=c*vec3(.82,.88,1.2)+vec3(.012,0.,.035)*(1.-lu);vec3 hi=c*vec3(1.04,1.0,.92);
   c=mix(sh,hi,smoothstep(.16,.62,lu));
@@ -1101,6 +1101,7 @@ function drawOnce(te){
  renderer.setRenderTarget(rt);renderer.render(scene,camera);
  renderer.setRenderTarget(null);renderer.render(post,pcam);
 }
+window.__duration=SHOT_LEN;
 window.__draw=(te,q)=>{drawOnce(te);return renderer.domElement.toDataURL('image/jpeg',q||.95)};
 function frame(){
  if(!window.__manual){const te=window.__t!==undefined?window.__t:clock.elapsedTime%(SHOT_LEN+.6);drawOnce(te)}

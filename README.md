@@ -1,25 +1,36 @@
-# Story short Three.js untuk Muse
+# Three.js Story Short untuk Muse
 
-Short cerita animasi vertikal 9:16, 30–45 detik: karakter 2D flat bergaris tinta di dunia 3D toon (Three.js), caption per kata, satu narator, musik. Hasil MP4 1080×1920, 30 fps, −14 LUFS.
+Animasi cerita vertikal 30–45 detik dengan karakter 2D bergaris tinta dalam lingkungan 3D toon. Enam contoh Garrett Morgan menggunakan kit jalan kota Amerika 1920-an. Cerita dengan era atau lingkungan lain membutuhkan penyesuaian aset.
 
-## Isi repo
-| Path | Isi |
+## Profil CPU
+
+| Tahap | Default |
 |---|---|
-| `SKILL.md`, `skill.yaml` | Kontrak skill Muse. |
-| `template/kit/kit_base.html` | Kit: jalan kota 1923, gedung, karakter, Model T, wagon roti, kereta kuda. |
-| `template/shots/` | Enam shot final Garrett Morgan sebagai pola blok SHOT. |
-| `template/vendor/three.min.js` | three.js r128 (MIT), offline. |
-| `template/fonts/` | Archivo Black + `OFL.txt` (SIL OFL 1.1). |
-| `template/scripts/` | `render.mjs`/`render.sh` (Chrome resmi + SwiftShader → ffmpeg), `merge.py` (tukar blok SHOT), `transcribe.py` (faster-whisper → `words.json`), `captions.py` (ASS per kata), `assemble.sh` (gabung, mix, caption, loudness). |
-| `references/` | `LESSONS.md` (13 aturan), `KIT_NOTES.md` (fungsi kit), `STORY_AND_SHOTS.md` (contoh naskah + shot list), `palette.txt`, `refs/` (frame acuan), `example/` (words + ASS jadi). |
+| Still | 360×640, bayangan 512 |
+| Produksi | 720×1280, 24 fps, bayangan 1024 |
+| Opsional | `WIDTH=1080 FPS=30`, bayangan 1536 |
+| Video | H.264 veryfast satu thread, CRF 16 untuk shot, 17 untuk final, BT.709, FastStart |
+| Audio | Rekaman pengguna, musik opsional, AAC stereo 48 kHz 192 kbps |
 
-## Pasang di Muse
-1. Setelah setup produksi video lulus, salin isi repo ke `~/workspace/custom-skills/threejs_story_short/` — `skill.yaml`, `SKILL.md`, `template/`, `references/` langsung di folder itu.
-2. Pastikan `muse.skill_search` menemukan `threejs_story_short`. Skill ini `include_in_prompt: false`, jadi dipanggil lewat pencarian skill atau saat pengguna menyebutnya.
-3. Tidak ada dependency Node baru: render memakai `puppeteer-core` dari tools produksi, Chrome resmi (`REMOTION_BROWSER_PATH`), FFmpeg, dan `faster-whisper-tiny` dari `$P/models/`.
+Chrome produksi memakai SwiftShader dan Puppeteer Core dari `$P/tools/hf`. Render satu shot per proses. Tidak perlu GPU, CDN atau instalasi npm per video. Gunakan Node, FFmpeg dengan libass, FFprobe, Pillow dan Faster Whisper Tiny dari setup `muse-love`. Transkripsi hanya diperlukan jika belum ada timing per kata.
 
-Setiap video punya folder sendiri di `~/workspace/production-video/projects/<slug>/`. Jangan instal ulang dependency atau browser per video.
+## Pasang dan uji
 
-## Catatan teknis
+Pakai installer `muse-love` jika pin sudah menunjuk versi ini. Untuk uji lokal sebelum publikasi, salin isi repo tanpa `.git` ke direktori baru `~/workspace/custom-skills/threejs_story_short/`. Jangan menimpa versi terpasang. Cari `threejs_story_short` lewat `muse.skill_search`, lalu ikuti [SKILL.md](SKILL.md).
 
-three.js r128 divendor (MIT) supaya render tidak menyentuh jaringan. Render lewat Chrome resmi produksi dengan SwiftShader, transkripsi memakai faster-whisper lokal, caption dibuat di mesin ini. Font Archivo Black memakai SIL OFL 1.1 (`template/fonts/OFL.txt`).
+Dari root skill, jalankan pemeriksaan offline. Tes memakai direktori sementara, bukan folder project produksi.
+
+```bash
+set -euo pipefail
+source "$HOME/workspace/production-video/config/production.env"
+"$P/python-venv/bin/python" check.py
+```
+
+Tambahkan `--render` untuk menguji Chrome, preview, shot 12 frame dan checkpoint. Perlu RAM yang cukup untuk produksi. Tes tidak mengunduh model atau memerlukan audio.
+
+## Isi paket
+
+- `template/kit/kit_base.html` berisi engine bersama. `template/shots/*.js` hanya berisi koreografi. `merge.py` menghasilkan HTML di `work/` agar path vendor tetap benar.
+- `template/scripts/` berisi transkripsi, caption, render, pemeriksaan resource dan perakitan. CLI assembly sekarang membutuhkan daftar shot eksplisit. Jangan mencampur script lama dan baru di satu project.
+- `references/` berisi catatan kamera dan aset, palet, still resolusi penuh, contact sheet, contoh timing dan caption referensi.
+- `template/vendor/three.min.js`: Three.js r128 (MIT). `template/fonts/ArchivoBlack.ttf`: Archivo Black (SIL OFL 1.1). Pertahankan pemberitahuan lisensi saat menyalin aset.

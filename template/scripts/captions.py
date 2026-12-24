@@ -13,11 +13,22 @@ from PIL import ImageFont
 
 font_path = Path(__file__).resolve().parent.parent / 'fonts' / 'ArchivoBlack.ttf'
 W = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
-assert W and len(W[0]) == 3, 'words.json harus [[kata, awal, akhir], ...]'
-for i in range(1, len(W)):
-    assert W[i][1] >= W[i - 1][1], f'timing mundur di {W[i][0]}'
+if not isinstance(W, list) or not W:
+    sys.exit('words.json harus [[kata, awal, akhir], ...]')
+prev = -1
+for i, row in enumerate(W, 1):
+    if not isinstance(row, list) or len(row) != 3:
+        sys.exit(f'Format kata ke-{i} salah')
+    word, start, end = row
+    if not isinstance(word, str) or not word.strip() or any(c in word for c in '{}\\\r\n'):
+        sys.exit(f'Teks ASS tidak valid pada kata ke-{i}')
+    if not all(type(t) in (int, float) and 0 <= t < 86400 for t in (start, end)) or start >= end or round(start*100) <= prev:
+        sys.exit(f'Timestamp tidak valid pada kata ke-{i}')
+    prev = round(start*100)
 out = Path(sys.argv[2])
 raise_w = [tuple(map(float, x.split('-'))) for x in (sys.argv[3].split(',') if len(sys.argv) > 3 else [])]
+if any(not 0 <= a < b < 86400 for a, b in raise_w):
+    sys.exit('Jendela caption tidak valid')
 F = ImageFont.truetype(str(font_path), 86)
 
 chunks, cur = [], []
@@ -29,7 +40,9 @@ for w in W:
 if cur:
     chunks.append(cur)
 
-ts = lambda t: f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
+def ts(t):
+    minutes, cs = divmod(round(t * 100), 6000)
+    return f'{minutes // 60}:{minutes % 60:02d}:{cs // 100:02d}.{cs % 100:02d}'
 ev = []
 for c in chunks:
     for i, w in enumerate(c):
@@ -66,5 +79,6 @@ for st, en, txt in ev:
         pre += '{\\fs%d}' % int(86 * 960 / w)
     lines.append(f"Dialogue: 0,{ts(st)},{ts(en)},C,,0,0,0,,{pre}{txt}")
 out.parent.mkdir(parents=True, exist_ok=True)
-out.write_text(hdr + '\n'.join(lines) + '\n', encoding='utf-8')
+with out.open('x', encoding='utf-8') as f:
+    f.write(hdr + '\n'.join(lines) + '\n')
 print(f'{len(lines)} event -> {out}')

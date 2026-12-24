@@ -1,132 +1,112 @@
 # Story short Three.js untuk Muse
 
-- Baca `video_production` lewat `muse.skill_search` dan pakai setup persisten di `~/workspace/production-video`, bukan instalasi baru. Untuk permintaan naskah saja, berhenti setelah naskah dan daftar shot.
-- Hasil: short cerita vertikal **1080×1920, 30 fps, 30–45 detik**, 5–7 shot. Karakter 2D flat bergaris tinta di dalam dunia 3D toon (Three.js), satu narator, caption per kata, musik ringan. Tanpa watermark. Tanyakan bahasa narasi bila brief tidak jelas. Jangan memakai layanan berbayar, mengunggah data, atau memublikasikan hasil tanpa izin.
+Cari `video_production` dengan `muse.skill_search`. Gunakan CORE di `~/workspace/production-video` tanpa instalasi ulang. Hasil standar: cerita vertikal 9:16, 30–45 detik, 5–7 shot, 720×1280 24 fps. Satu narator, caption per kata, karakter bergaris tinta di lingkungan 3D toon. Tanpa watermark. Jika hanya diminta naskah, berhenti setelah naskah dan daftar shot.
 
-## Kenapa gaya ini menahan penonton
-| Aturan | Arti praktis |
-|---|---|
-| Tiap shot tempat, tinggi, dan arah sendiri | Jangan satu sudut yang sama sepanjang video. Ganti `B0`, jarak, tinggi kamera. |
-| Tunjukkan, jangan cuma ucapkan | "Hampir tabrakan" wajib terlihat hampir tabrakan; "tiang ketiga" wajib terlihat tiangnya. |
-| Tak ada yang menabrak apa pun | Periksa dari sudut kamera; kartu 2D berjarak 3 m masih bisa bertumpuk di layar. Beri jalur dan berhenti 0,5–1 m sebelum objek. |
-| Kamera terus bergerak | Jangan diam lebih dari 1 detik. Setelah aksi berhenti: push-in, whip, atau potong. |
-| Kuda dan karakter 2D hanya dari profil, kamera rendah | Dari depan/atas jadi kardus. Kuda reared merusak bentuk, jangan dipakai. |
-| Tak ada yang keluar frame | Wajah, topi, papan, dan caption. Cek tiap 0,5 detik lewat contact sheet. |
-| Akhiri di gambar yang disebut kata terakhir | Kata terakhir "lampu kuning" → frame terakhir kuning, bukan merah. |
+## 1. Cerita, aset dan gerakan
 
-Rincian 13 aturan dan cara kerja dua-AI lama: `references/LESSONS.md`.
+Mulai dari peristiwa yang terlihat pada detik pertama. Susun sebab, hambatan, keputusan dan akibat. Untuk sejarah, cek sumber sebelum menyatakan tanggal, atribusi atau angka. Bedakan rekonstruksi dari fakta. Buat `project.json` berisi brief, sumber, versi, lokasi aset, kredit, parameter dan daftar shot dengan aksi, kamera, rentang frame dan nama berkas.
 
-## Anatomi shot
-Satu shot = satu file HTML self-contained: **kit + blok SHOT**. Batasnya: dari `// ================= SHOT:` sampai baris `// ---------- clouds`. Hanya blok itu yang diedit; sisanya milik kit.
+- Baca `references/KIT_NOTES.md`, `references/LESSONS.md`, palet dan contact sheet di `references/refs/`. Contoh Garrett Morgan di `references/STORY_AND_SHOTS.md` hanya acuan. Enam blok `shots/*.js` menggunakan satu kit kota Amerika 1920-an.
+- Untuk cerita lain tentukan dulu ciri lokasi, periode, palet, pakaian dan properti yang dibutuhkan. Coba satu still pembuktian. Ganti bentuk, papan, kostum dan kendaraan yang tidak sesuai; jangan sekadar mengganti teks narator. Bila perlu, buat varian `kit/kit_cerita.html` di project dan gunakan sebagai argumen ketiga `merge.py`. Jangan mengedit skill terpasang. Jangan menjanjikan set yang belum dibuat.
+- Bedakan tinggi, jarak dan arah kamera (`B0`, `F0`, `PIT`, `CAM0`, `SHIFT0`) antarscene. Di kit jalan, hindari x < −9,4. Tempatkan orang dengan `atF(xFraction, depth)`. Gunakan `actor`, `walker`, `modelT`, `carriage` bila sesuai. Periksa tumpukan karakter 2D dari kamera, bukan hanya jarak dunia. Kuda dalam profil, kamera rendah. Beri jarak berhenti 0,5–1 m. Ikuti aksi; bila diam lebih dari satu detik, pertimbangkan push-in atau potong.
+- Pertahankan penanda `// ================= SHOT:`, `SHOT_LEN` dan `function shotAt(t)`. Tulis gerak sebagai fungsi waktu deterministik. Jangan gunakan random saat menggambar frame. Terapkan `sunify(root)` pada karakter baru dan `v.view(camera)` pada kendaraan tiap frame. Jangan menjalankan kode lampiran yang belum diperiksa. Three.js r128 tersedia lokal di `vendor/`.
 
-- `SHOT_LEN` = durasi shot. Cast: `actor(spec,x,z,faces,t0,arms,opts)`, `walker(kind,P,v,phase)`, `modelT({color,driver})`, `carriage({driver})`.
-- Kamera di awal blok SHOT: `B0` yaw, `F0` fov, `PIT` pitch, `CAM0` posisi, `SHIFT0` lens shift. `atF(xFraction, depth)` menaruh orang di fraksi layar. Kamera jangan di `x < -9.4` (masuk gedung sudut).
-- Semua yang bergerak ditulis di `function shotAt(t)` — murni fungsi waktu. Jangan panggil random setelah cast dan kendaraan dibuat.
-- Tiap karakter baru: `sunify(root)`. Tiap kendaraan tiap frame: `v.view(camera)`.
-- Ekspor frame: `window.__draw(t, q)` mengembalikan JPEG 1080×1920 (renderer memakai pixel ratio 2). `window.__manual=1` mematikan loop untuk render.
-- three.js r128 sudah divendor di `vendor/three.min.js` (MIT). Jangan kembali ke CDN atau memuat skrip dari jaringan.
-- Kit berisi: jalan + trotoar 1923, gedung dan papan, karakter depan/samping, Model T, wagon roti, kereta kuda + kuda. Era, kota, atau karakter lain = kerja kit baru: ganti bangunan, props, palet. Panduan fungsi kit: `references/KIT_NOTES.md`; palet: `references/palette.txt`; frame acuan gaya: `references/refs/`.
-- Contoh 6 shot final (Garrett Morgan) ada di `template/shots/` — pakai sebagai pola blok SHOT, bukan untuk ditiru isinya.
+Untuk lingkungan baru, mulai dari tiga lapisan: siluet jauh, area aksi dan objek depan. Tetapkan satu ukuran acuan, misalnya tinggi manusia. Uji kamera dan jalur karakter dengan bentuk sederhana sebelum membuat properti detail. Gunakan ulang geometri dan material untuk elemen berulang. Periksa awal, tengah dan akhir shot untuk tabrakan, objek melayang dan teks tertutup. Jangan mewariskan identitas kota, papan atau kostum contoh ke lokasi lain.
 
-## Suara
-- Ikuti pilihan pengguna. Kalau sudah ada rekaman, langsung pakai. Kalau belum: tanya sekali "suara lokal, TTS Muse, atau naskah untuk ElevenLabs?".
-- **Lokal:** rekaman di workspace atau TTS offline yang sudah teruji. Kalau tidak ada, tawarkan suara bawaan Muse (spoken_audio) dengan izin; jangan anggap offline atau gratis.
-- **ElevenLabs manual:** kirim hanya naskah siap salin dalam satu blok, tanpa label shot, nomor, atau petunjuk. Jangan akses ElevenLabs, minta API key, atau render sebelum rekaman diterima.
-- Musik hanya dari katalog lokal yang disetujui (mis. YouTube Audio Library). Catat judul, sumber, dan atribusi di `project.json`.
+## 2. Project dan rekaman
 
-## Produksi
-1. **Naskah dan shot list.** 5–7 kalimat, total 30–45 detik saat dibaca. Kalimat pertama = hook. Tiap kalimat harus bisa DILIHAT di layar. Tulis `assets/script.txt` satu kalimat per baris dan tabel shot (waktu, isi, kamera) di `project.json`. Untuk permintaan naskah, berhenti di sini.
-
-2. **Folder project.** Satu folder per video, tanpa menimpa hasil lama. Jangan mengedit `template/`.
+Ganti `cerita-baru` di setiap blok dengan slug project yang sama (huruf kecil, angka dan tanda hubung). Tiap blok dapat dijalankan di shell baru. Untuk melanjutkan project lama, lewati pembuatan folder. Jangan menimpa hasil atau mengulang instalasi.
 
 ```bash
 set -euo pipefail
 source "$HOME/workspace/production-video/config/production.env"
 K="$HOME/workspace/custom-skills/threejs_story_short"
-slug=garrett-yellow-light  # Ganti sesuai brief.
-[[ "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
-Q="$P/projects/$slug"
+Q="$P/projects/cerita-baru"
 mkdir "$Q"
 cp -R "$K/template/." "$Q/"
 cd "$Q"
-mkdir -p assets work/tmp previews exports
-export TMPDIR="$PWD/work/tmp" TMP="$PWD/work/tmp" TEMP="$PWD/work/tmp"
+mkdir -p assets work previews exports
 ```
 
-3. **Transkripsi voice over.** Butuh `assets/voice.mp3` (konversi non-MP3 dengan FFmpeg, jangan ubah rekaman asli). Kalau suara berubah, arsipkan `assets/words.json` lama ke `work/` dulu.
+Gunakan rekaman pengguna tanpa mengubah file asli. Bila belum tersedia, minta rekaman atau berikan naskah siap rekam. Untuk ElevenLabs manual cukup berikan naskah bersih tanpa label. Jangan mengirim data atau menggunakan layanan berbayar tanpa izin. Musik opsional hanya dari berkas yang disediakan atau pustaka lokal yang diizinkan. Jangan unduh musik. Tanpa musik gunakan `-`.
+
+Salin rekaman ke `assets/voice.wav` atau gunakan nama dan ekstensi aslinya di semua tahap. Tidak perlu konversi MP3. Jika sudah ada timestamp valid `[[kata, awal, akhir], ...]` dalam detik, gunakan langsung. Jika tidak, gunakan model multilingual lokal. Ganti `id` sesuai bahasa narasi. Setelah selesai, tutup Whisper sebelum render.
 
 ```bash
 set -euo pipefail
 source "$HOME/workspace/production-video/config/production.env"
-cd "$P/projects/$slug"
-ls "$P/models/faster-whisper-tiny" >/dev/null
-"$P/python-venv/bin/python" scripts/transcribe.py assets/voice.mp3 "$P/models/faster-whisper-tiny" assets/words.json en
+cd "$P/projects/cerita-baru"
+node scripts/guard.mjs .
+"$P/python-venv/bin/python" scripts/transcribe.py assets/voice.wav "$P/models/faster-whisper-tiny" assets/words.json id
+ffprobe -v error -show_entries format=duration -of csv=p=0 assets/voice.wav
 ```
 
-   Baca output `kata@detik`. Batas shot = awal kalimat. `SHOT_LEN` tiap shot = akhir kalimat terakhir di shot itu − awal shot. Kalau shot terasa terlalu cepat, render dengan timeScale < 1 (5 dtk → 7,74 dtk pakai 0.646), jangan duplikasi frame. Ganti `en` bila narasi bukan bahasa Inggris.
+## 3. Sinkronisasi dan preview
 
-4. **Bangun shot.** Ambil blok SHOT dari shot contoh yang paling dekat ke `work/s01.js`, ganti isinya, sisipkan ke kit, lihat still, perbaiki, ulangi.
+Periksa ejaan, nama dan timing terhadap rekaman. Hitung batas **kumulatif** dalam frame. Mulai 0, bulatkan awal kalimat berikut ke frame terdekat. Batas akhir = pembulatan ke atas durasi rekaman × FPS, termasuk jeda. Durasi shot = selisih batas dibagi FPS. Jangan membuang jeda antarkalimat. Bila adegan asli lebih pendek, atur `timeScale = SHOT_LEN / durasi_target` agar gerak selesai tanpa frame beku.
+
+Tulis `work/s01.js` berdasarkan satu blok terdekat di `shots/`. Ulangi untuk s02 dan seterusnya. Gunakan nama HTML dan still baru setiap revisi. Contoh waktu berikut untuk shot berdurasi 4,9 detik.
 
 ```bash
 set -euo pipefail
 source "$HOME/workspace/production-video/config/production.env"
-cd "$P/projects/$slug"
-python scripts/merge.py work/s01.js shots/s01_hook.html   # tukar blok SHOT di kit
-bash scripts/render.sh still shots/s01_hook.html 2.0 previews/s01_2.0.jpg
+cd "$P/projects/cerita-baru"
+"$P/python-venv/bin/python" scripts/merge.py work/s01.js work/s01.html
+bash scripts/render.sh still work/s01.html 0.3 previews/s01_awal.jpg
+bash scripts/render.sh still work/s01.html 4.6 previews/s01_akhir.jpg
 ```
 
-   Periksa still pada 0,5 detik pertama dan terakhir tiap shot: wajah, topi, papan, caption tidak keluar frame; tidak ada kendaraan bertumpuk; kuda profil.
-
-5. **Render per shot.** Satu per satu, jangan paralel. Chrome resmi dari setup (`REMOTION_BROWSER_PATH`) dengan SwiftShader, ±1 fps pada 4 vCPU tanpa GPU: video 34 detik (±1020 frame) sekitar 15–25 menit. Hentikan proses lain dulu bila RAM tersedia < 400 MiB (dicek `render.sh`).
+Periksa wajah, papan, tepi layar, arah pandang dan posisi kendaraan. Still belum memuat caption. Tinjau juga frame tengah pada perubahan pose atau kamera. Lakukan benchmark satu detik pada shot representatif. Jangan gabungkan benchmark dengan hasil produksi.
 
 ```bash
-bash scripts/render.sh shot shots/s01_hook.html work/s1.mp4 4.87
-bash scripts/render.sh shot shots/s02_stop_go.html work/s2.mp4 7.57
+set -euo pipefail
+source "$HOME/workspace/production-video/config/production.env"
+cd "$P/projects/cerita-baru"
+time bash scripts/render.sh shot work/s01.html work/benchmark.mp4 1
 ```
 
-6. **Caption.** Gaya kit: Archivo Black 86 px, putih, outline hitam 7 px, kata yang diucapkan kuning `#FFE500`, 1–3 kata per potong, margin bawah 400 px. Potongan lebar dikecilkan otomatis. Jendela naik `a-b,c-d` untuk close-up wajah atau prop.
+## 4. Render berurutan
+
+Catat seconds dan renderFPS dari log JSON tiap shot. Cache ikut berubah saat browser atau versi Node berubah. Sertakan template/vendor/LICENSE.txt dari Three.js r128 serta lisensi font ketika membagikan source.
+
+Satu Chrome SwiftShader, satu shot, satu encoder. Jangan paralel dengan Whisper, build atau render lain. Periksa RAM host, cgroup, swap dan disk. Di bawah 1 GiB ikuti prosedur tunggu `video_production`. Hanya jika aman, uji still 360×640 atau klip singkat `WIDTH=360` maksimal tiga detik. Jika tekanan memori tinggi, hentikan pekerjaan sendiri, simpan progres dan tunda. Sisakan 5 GiB setelah memperhitungkan hasil kerja.
+
+Default `WIDTH=720 FPS=24`. Lebar valid: 360, 540, 720 atau 1080, tinggi otomatis 16:9 vertikal. Maksimum 30 fps. Jangan ubah spesifikasi final tanpa izin. Ganti durasi dan timeScale contoh dengan perhitungan project, gunakan profil yang sama untuk semua shot.
 
 ```bash
-python scripts/captions.py assets/words.json assets/captions.ass "7.0-9.2,24.85-28.2"
+set -euo pipefail
+source "$HOME/workspace/production-video/config/production.env"
+cd "$P/projects/cerita-baru"
+bash scripts/render.sh shot work/s01.html work/s01.mp4 4.875
+bash scripts/render.sh shot work/s02.html work/s02.mp4 7.583333
 ```
 
-7. **Rakit dan mix.** Semua `work/s*.mp4` digabung urut nama, musik 22 % dengan ducking di bawah narasi, caption dibakar, seluruh mix **−14 LUFS, true peak −1.5**.
+Jalankan lagi perintah yang sama untuk memvalidasi dan melewati checkpoint. Jika sumber, kecepatan, format atau jumlah frame berubah, arsipkan MP4 lama sebelum render ulang. Perubahan blok JS memerlukan merge ulang ke HTML baru. Simpan hasil dan waktu tiap shot di `project.json`.
+
+## 5. Caption dan perakitan
+
+Gunakan Archivo Black lokal. ASS memakai koordinat 1080×1920 yang diskalakan otomatis, 1–3 kata per grup dan sorotan kuning. Untuk menaikkan caption saat close-up, tambahkan argumen seperti `"7.0-9.2,24.85-28.2"` ke `captions.py`. Bila merevisi, arsipkan `assets/captions.ass` sebelumnya. Gunakan daftar eksplisit s01, s02, dst. Sesuaikan jumlah shot. Untuk musik milik pengguna, ganti `-` dengan path berkas. Gunakan nama final baru untuk tiap versi.
 
 ```bash
-bash scripts/assemble.sh assets/voice.mp3 assets/music.mp3 exports/final.mp4
+set -euo pipefail
+source "$HOME/workspace/production-video/config/production.env"
+cd "$P/projects/cerita-baru"
+"$P/python-venv/bin/python" scripts/captions.py assets/words.json assets/captions.ass
+bash scripts/assemble.sh assets/voice.wav - exports/final_v01.mp4 work/s01.mp4 work/s02.mp4 work/s03.mp4 work/s04.mp4 work/s05.mp4 work/s06.mp4
 ```
 
-8. **Periksa sebelum menyerahkan.**
+Jika durasi kurang, sesuaikan shot terakhir dan render ulang. Jangan memotong suara. Target campuran −14 LUFS, true peak ≤ −1,5 dBTP. Assembly mengukur campuran, menormalisasi dua tahap, lalu memeriksa AAC akhir. Tinjau <nama>.mp4.qa.json untuk freeze dan layar hitam. Jika QA gagal, simpan laporannya dan gunakan nama revisi baru. Sisakan ruang untuk WAV stereo float 48 kHz sementara (sekitar 23 MB per menit).
+
+## 6. QA dan penyerahan
 
 ```bash
-ffprobe -v error -show_entries stream=width,height,r_frame_rate:format=duration -of default=nw=1 exports/final.mp4
-ffmpeg -hide_banner -nostats -i exports/final.mp4 -filter_complex ebur128=peak=true -f null - 2>&1 | grep -E "^\s+(I|Peak):" | tail -2
-ffmpeg -v error -y -i exports/final.mp4 -vf "fps=2,scale=270:-1,tile=6x6" previews/sheet_%02d.jpg
+set -euo pipefail
+source "$HOME/workspace/production-video/config/production.env"
+cd "$P/projects/cerita-baru"
+V=exports/final_v01.mp4
+ffprobe -v error -show_streams -show_format -of json "$V"
+ffmpeg -hide_banner -nostats -threads 1 -i "$V" -filter_complex ebur128=peak=true -f null - 2>&1 | grep -E '^\s+(I|Peak):' | tail -2
+ffmpeg -v error -n -threads 1 -i "$V" -vf 'fps=2,scale=180:320,tile=5x5' previews/v01_%02d.jpg
 ```
 
-- [ ] Tiap shot beda tempat/tinggi/arah; kamera tidak diam > 1 detik.
-- [ ] Tiap kalimat terlihat, bukan hanya terdengar.
-- [ ] Tidak ada tabrakan atau tumpukan dari sudut kamera; orang di depan kendaraan.
-- [ ] Contact sheet tiap 0,5 detik bersih: tak ada wajah, topi, papan, atau caption keluar frame.
-- [ ] Caption tidak menutupi wajah; kata terakhir cocok dengan frame terakhir.
-- [ ] 1080×1920, 30 fps, −14 LUFS, true peak ≤ −1.5.
-- [ ] `project.json` mencatat brief, shot list, font, musik + atribusi, dan versi.
-
-## Aset dan lisensi
-- `template/fonts/ArchivoBlack.ttf` — Archivo Black, SIL OFL 1.1 (`OFL.txt` disertakan). Jangan ganti font caption tanpa mengecek lebar baris.
-- `template/vendor/three.min.js` — three.js r128, MIT. Teks lisensi wajib ikut bila file disalin.
-
-## Available connectors
-
-- Tidak ada connector wajib. Semua lokal: Chrome resmi, FFmpeg, faster-whisper di `$P/python-venv`.
-
-## Alternatives for better results
-
-- WebGL software terlalu lambat: turunkan resolusi uji untuk still dan laporkan, jangan ubah spesifikasi akhir tanpa izin.
-- Narasi belum ada: pakai rekaman pengguna atau naskah untuk ElevenLabs manual; jangan merender dengan suara yang tidak disetujui.
-- Suara narasi milik pengguna; musik wajib dari katalog yang diizinkan.
-
-## Jangan
-- Jangan `npm install`, mengunduh browser/font/model, atau menyentuh `template/` saat produksi.
-- Jangan merender dua shot bersamaan, dan jangan mengubah kit di luar blok SHOT tanpa alasan.
-- Jangan memakai footage, musik, atau suara tanpa izin; jangan unggah atau publikasikan tanpa izin pengguna.
+Periksa pergantian shot, sinkronisasi kata dan audio sampai akhir, caption tidak menutup wajah, framing, H.264 BT.709, AAC stereo 48 kHz, frame dan durasi. `assemble.sh` melakukan decode penuh sebelum menyerahkan file. Salin MP4 lolos QA, contact sheet dan laporan termasuk parameter, waktu render, sumber dan atribusi ke `~/workspace/your_files/<slug>/`. Simpan project editable di folder produksi. Jangan memublikasikan hasil tanpa izin.

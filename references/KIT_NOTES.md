@@ -1,6 +1,6 @@
 # KIT_NOTES: 1923 Cleveland crossing kit (three.js r128, Ricks-Clips cartoon look)
 
-Frozen with shot v6 (`shot_crash_1923_5s_v6.html`). One self-contained HTML file; three.js r128 comes from cdnjs. Output is a vertical 9:16 page. Time is deterministic: `window.__t = seconds`.
+Merge one shots/*.js block with kit/kit_base.html. Load three.js r128 from ../vendor/three.min.js. Output is a vertical 9:16 page. Time is deterministic: `window.__t = seconds`.
 
 ## 1. How the HTML file is organised (top to bottom, search for the `// ----` banners)
 
@@ -42,12 +42,12 @@ Units: metres. Axes: x = along the cross street (car drives +x), y = up, z = sid
 - Debug overrides without editing: `window.__P = {B0, F0, PIT, cx, cy, cz, H:[xf,d], K:[xf,d], G:[xf,d], sh, cl, wl}` before load; `window.__cam = {p:[x,y,z], l:[x,y,z], f}` free camera; `window.__K` exposes `drawHead, driverSpec, spec, buildPerson, buildSide, modelT, carriage, limbMesh, mittenMesh`.
 
 ## 3. How to make a new shot (recipe)
-1. Copy the HTML. Keep everything outside the `SHOT` section unchanged.
+1. Copy the closest SHOT block from shots/*.js. Keep everything outside the `SHOT` section unchanged.
 2. Set `SHOT_LEN` and the camera block (`B0, F0, PIT, CAM0, SHIFT0`, `dolly()`/`camAt()` for the move). Keep the camera at x >= -9.4.
 3. Place people with `atF(xf, depth)`: close actors 3.5-4.5 m (feet land near the bottom 8-10% with `PIT -3`, `SHIFT0 .3`), crossing action 8-9 m, bystanders 20-30 m.
 4. Create actors with `actor(...)`, vehicles with `modelT/carriage`, drive them from `shotAt(t)`. Never use random calls after the vehicles are created (it changes who stands where).
 5. Test stills: open the file with `?`-less URL and set `window.__t = 2.4` in the console, or screenshot with a headless browser; export frames with `window.__draw(t, quality)` (returns a JPEG data URL) at 30 fps, then `ffmpeg -framerate 30 -i f%04d.jpg -c:v libx264 -crf 17 -pix_fmt yuv420p out.mp4`.
-6. Rules that must hold: one HTML file, three.js r128 from cdnjs, characters never spin (billboards), the camera only sees painted sides, no random traffic.
+6. Rules that must hold: one HTML file, three.js r128 from local vendor, characters never spin (billboards), the camera only sees painted sides, no random traffic.
 
 ## 4. Known compromises (frozen on purpose)
 - Crossing is at about 8.8 m (not 6 m): at 6 m the car alone would fill ~70% of the width and hide the driver behind the hero; 8.8 m keeps hero, car + driver, rearing horse and boy all visible.

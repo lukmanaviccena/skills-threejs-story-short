@@ -1,88 +1,106 @@
-// still: node render.mjs still <shot.html> <second> <out.jpg>
-// shot:  node render.mjs shot  <shot.html> <out.mp4> <lenSeconds> [timeScale]
-// Frame = window.__draw(t,q) dari shot html (deterministik), viewport 540x960 dpr 2 -> canvas 1080x1920.
-// timeScale < 1 memperlambat shot tanpa duplikasi frame (0.646: 5 dtk jadi 7.74 dtk).
-// Butuh: REMOTION_BROWSER_PATH (Chrome resmi) + puppeteer-core dari tools produksi + ffmpeg.
-import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { writeFileSync, existsSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import {spawn, spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {guard} from './guard.mjs';
+import {once} from 'node:events';
+import {createReadStream, existsSync, linkSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {dirname, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 
-const require = createRequire(import.meta.url);
-const P = process.env.P || '';
-const paths = [
-  process.cwd(),
-  ...(P ? [`${P}/tools/hf/node_modules`, `${P}/tools/hf`, `${P}/templates/remotion`, `${P}/node_modules`] : []),
-  `${process.env.APPDATA || ''}/npm/node_modules`,
-  '/usr/lib/node_modules',
-].filter(p => p && existsSync(p));
-let pptr;
-try { pptr = require.resolve('puppeteer-core', { paths }); }
-catch { throw new Error(`puppeteer-core tidak ditemukan; dicek: ${paths.join(', ')}`); }
-const { default: puppeteer } = await import(pathToFileURL(pptr).href);
-
-const chrome = process.env.REMOTION_BROWSER_PATH || process.env.CHROME;
-assert.ok(chrome && existsSync(chrome), 'REMOTION_BROWSER_PATH tidak valid');
-const [mode, html, a, b, sc] = process.argv.slice(2);
-assert.ok(mode === 'still' || mode === 'shot', 'mode: still | shot');
-assert.ok(html && existsSync(html), `shot html tidak ada: ${html}`);
-
-const browser = await puppeteer.launch({
-  executablePath: chrome,
-  headless: true,
-  args: [
-    '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    '--allow-file-access-from-files', '--hide-scrollbars', '--mute-audio',
-    '--disable-background-networking', '--no-first-run',
-  ],
-});
-const page = await browser.newPage();
-await page.setViewport({ width: 540, height: 960, deviceScaleFactor: 2 });
-const errs = [];
-page.on('pageerror', e => errs.push(e.message));
-await page.goto(pathToFileURL(html).href, { waitUntil: 'load', timeout: 120000 });
-await page.waitForFunction(() => typeof window.__draw === 'function', { timeout: 120000 });
-await page.evaluate(() => { window.__manual = 1; });
-
-const frame = async t => {
-  const d = await page.evaluate(te => window.__draw(te, 0.92), t);
-  assert.ok(d && d.startsWith('data:image/jpeg'), `__draw(${t}) bukan JPEG`);
-  return Buffer.from(d.split(',')[1], 'base64');
-};
-const done = async () => {
-  await browser.close();
-  assert.deepEqual(errs, [], `error di halaman: ${errs.join(' | ')}`);
-};
-
-if (mode === 'still') {
-  const t = Number(a), out = b;
-  assert.ok(Number.isFinite(t) && out, 'pakai: still <shot.html> <detik> <out.jpg>');
-  const jpg = await frame(t);
-  assert.ok(jpg[0] === 0xff && jpg[1] === 0xd8, 'JPEG rusak');
-  writeFileSync(out, jpg);
-  await done();
-  console.log(`still ${t}s -> ${out} (${jpg.length} B)`);
+const [mode, html, a, b, scale = '1'] = process.argv.slice(2);
+const still = mode === 'still';
+assert(still || mode === 'shot', 'mode: still | shot');
+assert(html && existsSync(html) && a && b, 'still HTML DETIK JPG | shot HTML MP4 DURASI [timeScale]');
+const out = resolve(still ? b : a);
+const fps = Number(process.env.FPS ?? 24);
+const width = Number(process.env.WIDTH ?? (still ? 360 : 720));
+const height = width * 16 / 9;
+const seconds = Number(still ? a : b);
+const frames = Math.round(seconds * fps);
+const speed = Number(scale);
+assert(Number.isInteger(fps) && fps >= 1 && fps <= 30, 'FPS harus bilangan bulat 1–30');
+assert([360, 540, 720, 1080].includes(width), 'WIDTH: 360, 540, 720 atau 1080');
+assert(Number.isFinite(seconds) && seconds >= 0 && (still || frames > 0), 'Waktu tidak valid');
+assert(Number.isFinite(speed) && speed > 0, 'timeScale harus positif');
+const chrome = process.env.REMOTION_BROWSER_PATH;
+assert(chrome && existsSync(chrome), 'REMOTION_BROWSER_PATH tidak valid');
+const began = performance.now();
+const hash = createHash('sha256');
+for await (const chunk of createReadStream(chrome)) hash.update(chunk);
+const key = createHash('sha256').update(readFileSync(html)).update(readFileSync(new URL('../vendor/three.min.js', import.meta.url)))
+  .update(readFileSync(new URL(import.meta.url))).update(JSON.stringify([width, fps, frames, speed, hash.digest('hex'), process.version])).digest('hex');
+function verify(file) {
+  const probe = spawnSync('ffprobe', ['-v','error','-threads','1','-count_frames','-select_streams','v:0','-show_entries',
+    'stream=width,height,nb_read_frames,r_frame_rate:format_tags=comment','-of','json',file], {encoding:'utf8'});
+  assert(probe.status === 0 && !probe.stderr, probe.stderr || 'FFprobe gagal');
+  const {streams:[v], format} = JSON.parse(probe.stdout);
+  assert(v.width === width && v.height === height && +v.nb_read_frames === frames && v.r_frame_rate === `${fps}/1` &&
+    format.tags?.comment === key, 'Checkpoint berbeda atau rusak, arsipkan dahulu: ' + file);
+}
+if (existsSync(out)) {
+  assert(!still, 'Still sudah ada: ' + out);
+  verify(out);
+  console.log('Checkpoint valid: ' + out);
   process.exit(0);
 }
-
-const out = a, len = Number(b), S = Number(sc || 1);
-assert.ok(Number.isFinite(len) && len > 0 && out, 'pakai: shot <shot.html> <out.mp4> <lenSeconds> [timeScale]');
-const N = Math.round(len * 30);
-const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'mjpeg',
-  '-i', 'pipe:0', '-vf', 'scale=1080:1920:flags=lanczos',
-  '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-pix_fmt', 'yuv420p',
-  '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
-const closed = once(ff, 'close');
-for (let i = 0; i < N; i++) {
-  const jpg = await frame(i / 30 * S);
-  if (!ff.stdin.write(jpg)) await once(ff.stdin, 'drain');
-  if (i % 30 === 0) process.stdout.write(`\r${i}/${N} frame`);
+const tmp = `${out}.${process.pid}.part`;
+assert(!existsSync(tmp), `File sementara sudah ada: ${tmp}`);
+const minimum = (still && width <= 360) || (!still && width <= 360 && seconds <= 3) ? 512 : 1024;
+function guardOutput(initial = false) {
+  guard(dirname(out), initial ? minimum : 100);
 }
-ff.stdin.end();
-const [code] = await closed;
-assert.equal(code, 0, 'ffmpeg gagal');
-await done();
-assert.ok(existsSync(out), 'output mp4 tidak ada');
-console.log(`\nshot ${len}s (${N} frame, timeScale ${S}) -> ${out}`);
+guardOutput(true);
+const P = process.env.P || `${process.env.HOME}/workspace/production-video`;
+const require = createRequire(import.meta.url);
+const pkg = require.resolve('puppeteer-core', {paths: [`${P}/tools/hf`, P, process.cwd()]});
+const {default: puppeteer} = await import(pathToFileURL(pkg).href);
+const browser = await puppeteer.launch({executablePath: chrome, headless: true, args: [
+  '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars',
+  '--mute-audio', '--disable-background-networking', '--no-first-run',
+]});
+let ff, failure;
+try {
+  const page = await browser.newPage();
+  page.on('pageerror', err => { failure = err; });
+  await page.setViewport({width, height, deviceScaleFactor: 1});
+  await page.evaluateOnNewDocument(() => { window.__manual = 1; });
+  await page.setOfflineMode(true);
+  await page.goto(pathToFileURL(html).href, {waitUntil: 'load', timeout: 120000});
+  if (failure) throw failure;
+  const duration = await page.evaluate(() => window.__duration);
+  assert(Number.isFinite(duration) && duration > 0, 'Periksa kit, SHOT_LEN dan vendor Three.js');
+  assert((still ? seconds : (frames - 1) / fps * speed) <= duration, 'Waktu melewati SHOT_LEN, sesuaikan timeScale');
+  async function frame(t) {
+    guardOutput();
+    const data = await page.evaluate(time => window.__draw(time, .93), t);
+    if (failure) throw failure;
+    assert(data.startsWith('data:image/jpeg;base64,'), 'Frame JPEG tidak tersedia');
+    return Buffer.from(data.split(',')[1], 'base64');
+  }
+  if (still) {
+    writeFileSync(tmp, await frame(seconds), {flag: 'wx'});
+  } else {
+    ff = spawn('ffmpeg', ['-nostdin','-n','-v','error','-threads','1','-f','image2pipe','-framerate',String(fps),
+      '-c:v','mjpeg','-i','pipe:0','-filter_threads','1','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709',
+      '-c:v','libx264','-threads','1','-crf','16','-preset','veryfast','-pix_fmt','yuv420p',
+      '-x264-params','colorprim=bt709:transfer=bt709:colormatrix=bt709','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-metadata','comment='+key,'-f','mp4',tmp], {stdio:['pipe','inherit','inherit']});
+    const closed = once(ff, 'close').then(([code]) => code).catch(err => { failure = err; return -1; });
+    ff.stdin.on('error', err => { failure = err; });
+    for (let i = 0; i < frames; i++) {
+      const jpg = await frame(i / fps * speed);
+      await new Promise((ok, fail) => ff.stdin.write(jpg, err => err ? fail(err) : ok()));
+      if (i % fps === 0) console.log(`${i}/${frames} frame`);
+    }
+    ff.stdin.end();
+    assert.equal(await closed, 0, 'FFmpeg gagal');
+    verify(tmp);
+  }
+  linkSync(tmp, out);
+  const elapsed = (performance.now() - began) / 1000;
+  console.log(JSON.stringify({out, seconds: elapsed, renderFPS: (still ? 1 : frames) / elapsed}));
+  console.log(`${width}×${height} ${still ? seconds+'s' : frames+' frame @ '+fps+' fps'}: ${out}`);
+} finally {
+  if (ff && ff.exitCode === null) ff.kill();
+  try { await browser.close(); } finally { rmSync(tmp, {force:true}); }
+}

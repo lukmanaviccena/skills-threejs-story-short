@@ -13,11 +13,7 @@
 10. **Modern cars as boxes look cheap:** extrude a side silhouette, add windows, lights, rims, outline.
 11. **Match the picture to the words:** the last word is "yellow light" → end on yellow, not red; the white car waits at the line, not in the middle.
 12. **Captions:** 1–3 words, under faces; move them up during close-ups/props; shrink any line wider than 960 px.
-13. **Quality:** render at 2× pixel ratio (native 1080×1920), lanczos, crf 15–16.
+13. **Quality:** render at native 720×1280, 24 fps, CRF 16 (shots) and 17 (final). Preview at 360×640.
 
-## Working with free Gemini (AI Studio, Gemini 4 Hydrogen)
-- Very long chats → answers get cut mid-code. One shot per chat, keep the SHOT section < 12 KB, ask to "continue exactly from <line>" when cut.
-- Thinking level High sometimes returns an EMPTY answer (only thoughts). Set Thinking to Low.
-- Gemini can't see its result: someone must render, look, and give exact numbers (positions, % of frame, times).
-- Gemini places things without checking overlaps or framing; small camera/position fixes are faster done by hand.
-- It sometimes silently breaks working helper code (armPose bug) — keep the kit's helpers and only take its cast/camera/shotAt part.
+## Revisi di Muse
+Uji satu shot per proses. Catat waktu dan posisi objek yang perlu diperbaiki. Ubah blok SHOT, bukan helper bersama. Periksa ulang framing setelah kamera atau pose berubah.

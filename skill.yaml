@@ -1,5 +1,5 @@
 name: threejs_story_short
 title: "Story short animasi Three.js"
-description: "Buat short cerita animasi vertikal 9:16 30-45 dtk dengan Three.js: karakter 2D flat bergaris tinta di dunia 3D toon, caption per kata, narator, musik. Kit siap pakai: jalan kota 1920-an, karakter, Model T, kereta kuda; tiap adegan = blok SHOT di atas kit. Dari cerita, timing kata, adegan, still, render, rakit, sampai loudness -14 LUFS."
+description: "Buat video cerita Three.js vertikal 9:16, 30–45 detik. Karakter 2D bergaris tinta di lingkungan 3D toon. Susun shot, narasi, caption per kata, preview, render CPU SwiftShader dan ekspor MP4 720×1280 24 fps. Musik opsional."
 category: Media
 include_in_prompt: false
