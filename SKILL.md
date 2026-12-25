@@ -48,6 +48,15 @@ Gunakan Chrome non-root dengan sandbox. Hanya bila container Linux terisolasi me
 
 Periksa ejaan, nama dan timing terhadap rekaman. Hitung batas **kumulatif** dalam frame. Mulai 0, bulatkan awal kalimat berikut ke frame terdekat. Batas akhir = pembulatan ke atas durasi rekaman × FPS, termasuk jeda. Durasi shot = selisih batas dibagi FPS. Jangan membuang jeda antarkalimat. Bila adegan asli lebih pendek, atur `timeScale = SHOT_LEN / durasi_target` agar gerak selesai tanpa frame beku.
 
+Jalankan `scripts/timeline.py` dengan Python CORE dari root project. Indeks dimulai dari 1. Sebutkan kata pembuka shot kedua dan seterusnya. Contoh khusus naskah 83 kata “Semua Berhenti”:
+
+```bash
+py="$P/python-venv/bin/python"
+"$py" scripts/timeline.py assets/words.json assets/voice.wav work/timeline.json 12 27 44 60 74 --script naskah.txt --fps 24
+```
+
+Bila raw Whisper menggabungkan beberapa kata, gunakan raw sebagai input, tambahkan `--align assets/aligned.json` dan simpan timeline provisional terpisah. Hanya kapitalisasi, tanda baca dan pemisahan token identik yang didukung. Batas internal proporsional panjang kata adalah estimasi, ditandai di `estimatedWordIndices`. Periksa terhadap audio sebelum menyimpan words.json final. Bila kata berbeda, hilang atau overlap, koreksi manual, jangan menebak. Gunakan berkas baru setiap revisi.
+
 Tulis `work/s01.js` berdasarkan satu blok terdekat di `shots/`. Ulangi untuk s02 dan seterusnya. Gunakan nama HTML dan still baru setiap revisi. Contoh waktu berikut untuk shot berdurasi 4,9 detik.
 
 ```bash
@@ -59,7 +68,15 @@ bash scripts/render.sh still work/s01.html 0.3 previews/s01_awal.jpg
 bash scripts/render.sh still work/s01.html 4.6 previews/s01_akhir.jpg
 ```
 
-Periksa wajah, papan, tepi layar, arah pandang dan posisi kendaraan. Still belum memuat caption. Tinjau juga frame tengah pada perubahan pose atau kamera. Lakukan benchmark satu detik pada shot representatif. Jangan gabungkan benchmark dengan hasil produksi.
+Bila generator menghasilkan JS, arahkan hanya isi satu blok ke stdout dan pipe ke `"$P/python-venv/bin/python" scripts/merge.py - work/s01-r02.html` dengan `set -o pipefail`. Mode ini membuat JS dan HTML baru secara eksklusif. Jangan menulis ke path lama atau memakai redireksi timpa. Gunakan mode biasa untuk JS yang sudah ada.
+
+Untuk shot berkesinambungan, daftarkan node setelah dibuat, misalnya `window.__actors = {anak:kid.g, mobil:V.car.g, kereta:V.wag.g}`. Sesuaikan nama dan objek tiap project. Gunakan ID sama untuk objek yang sama. Jangan masukkan koordinat manual. Jalankan sebelum render penuh pada HTML final sesuai urutan, misalnya:
+
+```bash
+bash scripts/render.sh continuity work/cuts.json work/s01.html work/s02.html
+```
+
+Chrome membaca posisi dunia saat `shotAt(SHOT_LEN)` dan `shotAt(0)`. Selisih di atas 0,01 unit atau ID hilang memerlukan tinjauan. Tanpa ID bersama pemeriksaan gagal. Untuk lompatan waktu disengaja, pisahkan rangkaian dan dokumentasikan. Ini batas ideal, bukan frame terakhir yang disandikan. Periksa arah, kecepatan, fase langkah dan objek tertutup pada frame ekspor. Pastikan aksi pemicu terlihat sebelum respons: misalnya kedua kaki aman, tangan polisi selesai turun, baru kendaraan bergerak. Periksa wajah, papan, tepi layar, arah pandang dan posisi kendaraan. Still belum memuat caption. Tinjau juga frame tengah pada perubahan pose atau kamera. Lakukan benchmark satu detik pada shot representatif. Jangan gabungkan benchmark dengan hasil produksi.
 
 ```bash
 set -euo pipefail
@@ -70,7 +87,7 @@ time bash scripts/render.sh shot work/s01.html work/benchmark.mp4 1
 
 ## 4. Render berurutan
 
-Catat seconds dan renderFPS dari log JSON tiap shot. Cache ikut berubah saat browser atau versi Node berubah. Sertakan template/vendor/LICENSE.txt dari Three.js r128 serta lisensi font ketika membagikan source.
+Catat seconds dan renderFPS dari log JSON tiap shot. Dalam profile, startupMs mencakup fingerprint dan pembukaan halaman. evaluateMs sudah termasuk drawCaptureMs (WebGL dan JPEG). pipeMs mengukur tulis ke FFmpeg, encoderCloseMs hanya penutupan, verifyMs pemeriksaan output. Jangan menjumlahkan waktu bertumpuk. Hitung FPS gabungan dari jumlah frame baru dibagi jumlah detik render baru. Cache ikut berubah saat browser atau versi Node berubah. Sertakan template/vendor/LICENSE.txt dari Three.js r128 serta lisensi font ketika membagikan source.
 
 Satu Chrome SwiftShader, satu shot, satu encoder. Jangan paralel dengan Whisper, build atau render lain. Metrik VM opsional, hanya untuk laporan. Mulai tanpa ambang RAM, swap, CPU atau disk. Jangan menunggu atau menghentikan proses berdasarkan metrik tersebut.
 
@@ -97,6 +114,8 @@ cd "$P/projects/cerita-baru"
 "$P/python-venv/bin/python" scripts/captions.py assets/words.json assets/captions.ass
 bash scripts/assemble.sh assets/voice.wav - exports/final_v01.mp4 work/s01.mp4 work/s02.mp4 work/s03.mp4 work/s04.mp4 work/s05.mp4 work/s06.mp4
 ```
+
+Setelah assembly, ulangi perintah timeline dengan input identik, nama JSON baru dan tambahan `--video exports/final_v01.mp4`. Periksa JPG di sebelah JSON. Urutan `reviewFrames` meliputi frame awal dan akhir tiap shot tanpa duplikasi. Untuk shot satu frame hanya satu sampel. Bandingkan caption dengan audio dan periksa kaki, tangan, arah serta transisi. Jumlah frame dan FPS yang benar tidak membuktikan kontinuitas visual.
 
 Jika durasi kurang, sesuaikan shot terakhir dan render ulang. Jangan memotong suara. Target campuran −14 LUFS, true peak ≤ −1,5 dBTP. Assembly mengukur campuran, menormalisasi dua tahap, lalu memeriksa AAC akhir. Tinjau <nama>.mp4.qa.json untuk freeze dan layar hitam. Jika QA gagal, simpan laporannya dan gunakan nama revisi baru. Sisakan ruang untuk WAV stereo float 48 kHz sementara (sekitar 23 MB per menit).
 

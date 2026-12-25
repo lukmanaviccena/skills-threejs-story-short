@@ -26,11 +26,11 @@ source "$HOME/workspace/production-video/config/production.env"
 "$P/python-venv/bin/python" check.py
 ```
 
-Tambahkan `--render` untuk menguji Chrome, preview, shot 12 frame dan checkpoint. Tes tidak mengunduh model atau memerlukan audio.
+Tambahkan `--render` untuk menguji Chrome, preview, dua shot 12 frame, kontinuitas objek, checkpoint, assembly dan contact sheet. Tes membuat sinyal uji lokal, tanpa unduhan model atau rekaman pengguna.
 
 ## Isi paket
 
 - `template/kit/kit_base.html` berisi engine bersama. `template/shots/*.js` hanya berisi koreografi. `merge.py` menghasilkan HTML di `work/` agar path vendor tetap benar.
-- `template/scripts/` berisi transkripsi, caption, render, pemeriksaan resource dan perakitan. CLI assembly sekarang membutuhkan daftar shot eksplisit. Jangan mencampur script lama dan baru di satu project.
+- `template/scripts/` berisi transkripsi, timeline kumulatif, caption, validasi posisi, render, perakitan dan QA. Lihat SKILL.md untuk input generator, mode continuity dan pemeriksaan frame batas. CLI assembly sekarang membutuhkan daftar shot eksplisit. Jangan mencampur script lama dan baru di satu project.
 - `references/` berisi catatan kamera dan aset, palet, still resolusi penuh, contact sheet, contoh timing dan caption referensi.
 - `template/vendor/three.min.js`: Three.js r128 (MIT). `template/fonts/ArchivoBlack.ttf`: Archivo Black (SIL OFL 1.1). Pertahankan pemberitahuan lisensi saat menyalin aset.

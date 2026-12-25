@@ -1102,6 +1102,13 @@ function drawOnce(te){
  renderer.setRenderTarget(null);renderer.render(post,pcam);
 }
 window.__duration=SHOT_LEN;
+window.__sample=te=>{
+ shotAt(te);
+ return Object.fromEntries(Object.entries(window.__actors||{}).map(([id,node])=>{
+  if(!node.isObject3D)throw Error('Objek Three.js tidak valid: '+id);
+  return [id,node.getWorldPosition(new T.Vector3()).toArray()];
+ }));
+};
 window.__draw=(te,q)=>{drawOnce(te);return renderer.domElement.toDataURL('image/jpeg',q||.95)};
 function frame(){
  if(!window.__manual){const te=window.__t!==undefined?window.__t:clock.elapsedTime%(SHOT_LEN+.6);drawOnce(te)}

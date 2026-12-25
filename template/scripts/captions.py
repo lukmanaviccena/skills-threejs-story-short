@@ -29,7 +29,7 @@ out = Path(sys.argv[2])
 raise_w = [tuple(map(float, x.split('-'))) for x in (sys.argv[3].split(',') if len(sys.argv) > 3 else [])]
 if any(not 0 <= a < b < 86400 for a, b in raise_w):
     sys.exit('Jendela caption tidak valid')
-F = ImageFont.truetype(str(font_path), 86)
+F = ImageFont.truetype(str(font_path), 86, layout_engine=ImageFont.Layout.BASIC)
 
 chunks, cur = [], []
 for w in W:
@@ -74,7 +74,8 @@ for st, en, txt in ev:
     for a, b in raise_w:
         if a <= st < b:
             pre = '{\\pos(540,640)}'
-    w = F.getlength(re.sub(r'\{[^}]*\}', '', txt)) + 14
+    plain = re.sub(r'\{[^}]*\}', '', txt)
+    w = F.getlength(plain) + 14 + len(plain)
     if w > 960:
         pre += '{\\fs%d}' % int(86 * 960 / w)
     lines.append(f"Dialogue: 0,{ts(st)},{ts(en)},C,,0,0,0,,{pre}{txt}")
