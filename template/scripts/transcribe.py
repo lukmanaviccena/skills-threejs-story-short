@@ -8,14 +8,24 @@ from pathlib import Path
 
 voice, model, out = (Path(x) for x in sys.argv[1:4])
 lang = sys.argv[4] if len(sys.argv) > 4 else 'id'
-assert voice.is_file(), f'voice tidak ada: {voice}'
-assert model.is_dir(), f'model tidak ada: {model}'
-assert not out.exists(), f'{out} sudah ada, jangan timpa'
+if not voice.is_file() or not model.is_dir():
+    raise SystemExit('Periksa rekaman dan model Tiny lokal')
+if out.exists() or out.is_symlink():
+    raise SystemExit(f'{out} sudah ada, jangan timpa')
 
+import subprocess
+import numpy as np
+
+pcm = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-i', str(voice.resolve()),
+                      '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1'],
+                     stdout=subprocess.PIPE, check=True).stdout
+audio = np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768.0
+if not audio.size or not audio.any():
+    raise SystemExit('Rekaman kosong atau senyap')
 from faster_whisper import WhisperModel
 
 m = WhisperModel(str(model.resolve()), device='cpu', compute_type='int8', cpu_threads=1, num_workers=1, local_files_only=True)
-segs, info = m.transcribe(str(voice.resolve()), language=lang, beam_size=1, word_timestamps=True,
+segs, info = m.transcribe(audio, language=lang, beam_size=1, word_timestamps=True,
                           vad_filter=True, condition_on_previous_text=False)
 words = []
 for seg in segs:
@@ -23,10 +33,14 @@ for seg in segs:
         t = w.word.strip()
         if t:
             words.append([t, round(w.start, 3), round(w.end, 3)])
-assert words, 'tidak ada kata terdeteksi'
+if not words:
+    raise SystemExit('Tidak ada kata terdeteksi')
+last_start = -1
 prev = 0.0
 for w, s, e in words:
-    assert e > s and s > prev - 0.05, f'timing tidak monoton: {w} {s} {e}'
+    if not (0 <= s < e <= audio.size / 16000 + .001 and s > prev - .05 and round(s*100) > last_start):
+        raise SystemExit(f'Periksa timing: {w} {s} {e}')
+    last_start = round(s*100)
     prev = e
 out.parent.mkdir(parents=True, exist_ok=True)
 with out.open('x', encoding='utf-8') as f:

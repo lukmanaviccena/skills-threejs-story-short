@@ -30,7 +30,10 @@ def verify(path, size, fps, frames, report):
     v, a = json.loads(raw)['streams']
     level = measure(path)
     drift = abs(float(v['duration']) - float(a['duration']))
+    with Path(path).open('rb') as source:
+        header = source.read(64)
     checks = {
+        'faststart': b'moov' in header and b'mdat' not in header.split(b'moov', 1)[0],
         'video': v['codec_name'] == 'h264' and v['pix_fmt'] == 'yuv420p' and f"{v['width']}x{v['height']}" == size,
         'bt709': all(v.get(k) == 'bt709' for k in ('color_space', 'color_transfer', 'color_primaries')),
         'audio': a['codec_name'] == 'aac' and a['channels'] == 2 and a['sample_rate'] == '48000',

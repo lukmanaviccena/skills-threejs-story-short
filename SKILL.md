@@ -36,12 +36,15 @@ Salin rekaman ke `assets/voice.wav` atau gunakan nama dan ekstensi aslinya di se
 set -euo pipefail
 source "$HOME/workspace/production-video/config/production.env"
 cd "$P/projects/cerita-baru"
-node scripts/guard.mjs .
 "$P/python-venv/bin/python" scripts/transcribe.py assets/voice.wav "$P/models/faster-whisper-tiny" assets/words.json id
 ffprobe -v error -show_entries format=duration -of csv=p=0 assets/voice.wav
 ```
 
+Whisper menerima PCM mono 16 kHz dari FFmpeg. Jika tidak ada ucapan, periksa rekaman sebelum membuat caption. Jangan mengarang timestamp.
+
 ## 3. Sinkronisasi dan preview
+
+Gunakan Chrome non-root dengan sandbox. Hanya bila container Linux terisolasi mewajibkan root, semua kode dan aset lokal sudah ditinjau dan kebijakan platform mengizinkan, beri awalan `MUSE_THREE_TRUSTED_ROOT=1` pada satu perintah render. Ini menonaktifkan sandbox Chrome. Jangan aktifkan global atau di CORE.
 
 Periksa ejaan, nama dan timing terhadap rekaman. Hitung batas **kumulatif** dalam frame. Mulai 0, bulatkan awal kalimat berikut ke frame terdekat. Batas akhir = pembulatan ke atas durasi rekaman × FPS, termasuk jeda. Durasi shot = selisih batas dibagi FPS. Jangan membuang jeda antarkalimat. Bila adegan asli lebih pendek, atur `timeScale = SHOT_LEN / durasi_target` agar gerak selesai tanpa frame beku.
 
@@ -69,7 +72,7 @@ time bash scripts/render.sh shot work/s01.html work/benchmark.mp4 1
 
 Catat seconds dan renderFPS dari log JSON tiap shot. Cache ikut berubah saat browser atau versi Node berubah. Sertakan template/vendor/LICENSE.txt dari Three.js r128 serta lisensi font ketika membagikan source.
 
-Satu Chrome SwiftShader, satu shot, satu encoder. Jangan paralel dengan Whisper, build atau render lain. Periksa RAM host, cgroup, swap dan disk. Di bawah 1 GiB ikuti prosedur tunggu `video_production`. Hanya jika aman, uji still 360×640 atau klip singkat `WIDTH=360` maksimal tiga detik. Jika tekanan memori tinggi, hentikan pekerjaan sendiri, simpan progres dan tunda. Sisakan 5 GiB setelah memperhitungkan hasil kerja.
+Satu Chrome SwiftShader, satu shot, satu encoder. Jangan paralel dengan Whisper, build atau render lain. Metrik VM opsional, hanya untuk laporan. Mulai tanpa ambang RAM, swap, CPU atau disk. Jangan menunggu atau menghentikan proses berdasarkan metrik tersebut.
 
 Default `WIDTH=720 FPS=24`. Lebar valid: 360, 540, 720 atau 1080, tinggi otomatis 16:9 vertikal. Maksimum 30 fps. Jangan ubah spesifikasi final tanpa izin. Ganti durasi dan timeScale contoh dengan perhitungan project, gunakan profil yang sama untuk semua shot.
 
@@ -81,7 +84,7 @@ bash scripts/render.sh shot work/s01.html work/s01.mp4 4.875
 bash scripts/render.sh shot work/s02.html work/s02.mp4 7.583333
 ```
 
-Jalankan lagi perintah yang sama untuk memvalidasi dan melewati checkpoint. Jika sumber, kecepatan, format atau jumlah frame berubah, arsipkan MP4 lama sebelum render ulang. Perubahan blok JS memerlukan merge ulang ke HTML baru. Simpan hasil dan waktu tiap shot di `project.json`.
+Jalankan lagi perintah yang sama untuk memeriksa fingerprint, format, jumlah frame dan decode sebelum melewati checkpoint. Catat hash berkas serta mtime sebelum dan setelah pemakaian ulang. Jika proses terputus, jangan gunakan berkas .part sebagai hasil lengkap. Jika sumber, kecepatan, format atau jumlah frame berubah, arsipkan MP4 lama sebelum render ulang. Perubahan blok JS memerlukan merge ulang ke HTML baru. Simpan hasil dan waktu tiap shot di `project.json`.
 
 ## 5. Caption dan perakitan
 

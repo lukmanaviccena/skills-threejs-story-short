@@ -26,7 +26,7 @@ source "$HOME/workspace/production-video/config/production.env"
 "$P/python-venv/bin/python" check.py
 ```
 
-Tambahkan `--render` untuk menguji Chrome, preview, shot 12 frame dan checkpoint. Perlu RAM yang cukup untuk produksi. Tes tidak mengunduh model atau memerlukan audio.
+Tambahkan `--render` untuk menguji Chrome, preview, shot 12 frame dan checkpoint. Tes tidak mengunduh model atau memerlukan audio.
 
 ## Isi paket
 

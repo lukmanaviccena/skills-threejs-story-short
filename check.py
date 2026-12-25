@@ -61,6 +61,12 @@ with tempfile.TemporaryDirectory() as tmp:
             assert im.size == (360, 640) and min(ImageStat.Stat(im).stddev) > 10
         cmd = ['env', 'WIDTH=720', 'FPS=24', *cmd]
         run(*cmd)
+        checkpoint = root / 'work/s01.mp4'
+        saved = checkpoint.read_bytes(), checkpoint.stat().st_mtime_ns
         assert 'Checkpoint valid' in run(*cmd)
+        assert saved == (checkpoint.read_bytes(), checkpoint.stat().st_mtime_ns)
         run(*cmd[:-1], '0.75', reject=True)
+        checkpoint.write_bytes(saved[0][:64])
+        run(*cmd, reject=True)
+        assert checkpoint.read_bytes() == saved[0][:64]
         print('OK: preview 360×640, render 720×1280 24 fps, checkpoint dan penolakan revisi yang berbeda')

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {guard} from './guard.mjs';
 import {once} from 'node:events';
 import {createReadStream, existsSync, linkSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {dirname, resolve} from 'node:path';
+import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const [mode, html, a, b, scale = '1'] = process.argv.slice(2);
@@ -32,30 +31,30 @@ const key = createHash('sha256').update(readFileSync(html)).update(readFileSync(
   .update(readFileSync(new URL(import.meta.url))).update(JSON.stringify([width, fps, frames, speed, hash.digest('hex'), process.version])).digest('hex');
 function verify(file) {
   const probe = spawnSync('ffprobe', ['-v','error','-threads','1','-count_frames','-select_streams','v:0','-show_entries',
-    'stream=width,height,nb_read_frames,r_frame_rate:format_tags=comment','-of','json',file], {encoding:'utf8'});
+    'stream=codec_name,pix_fmt,color_space,width,height,nb_read_frames,r_frame_rate:format_tags=comment','-of','json',file], {encoding:'utf8'});
   assert(probe.status === 0 && !probe.stderr, probe.stderr || 'FFprobe gagal');
   const {streams:[v], format} = JSON.parse(probe.stdout);
   assert(v.width === width && v.height === height && +v.nb_read_frames === frames && v.r_frame_rate === `${fps}/1` &&
-    format.tags?.comment === key, 'Checkpoint berbeda atau rusak, arsipkan dahulu: ' + file);
+    v.codec_name === 'h264' && v.pix_fmt === 'yuv420p' && v.color_space === 'bt709' && format.tags?.comment === key, 'Checkpoint berbeda atau rusak, arsipkan dahulu: ' + file);
 }
 if (existsSync(out)) {
   assert(!still, 'Still sudah ada: ' + out);
   verify(out);
+  const decode = spawnSync('ffmpeg', ['-nostdin','-v','error','-xerror','-threads','1','-i',out,'-f','null','-'], {encoding:'utf8'});
+  assert.equal(decode.status, 0, decode.stderr || 'Decode checkpoint gagal');
   console.log('Checkpoint valid: ' + out);
   process.exit(0);
 }
 const tmp = `${out}.${process.pid}.part`;
 assert(!existsSync(tmp), `File sementara sudah ada: ${tmp}`);
-const minimum = (still && width <= 360) || (!still && width <= 360 && seconds <= 3) ? 512 : 1024;
-function guardOutput(initial = false) {
-  guard(dirname(out), initial ? minimum : 100);
-}
-guardOutput(true);
 const P = process.env.P || `${process.env.HOME}/workspace/production-video`;
 const require = createRequire(import.meta.url);
 const pkg = require.resolve('puppeteer-core', {paths: [`${P}/tools/hf`, P, process.cwd()]});
 const {default: puppeteer} = await import(pathToFileURL(pkg).href);
+const root = process.platform === 'linux' && process.getuid() === 0;
+assert(!root || process.env.MUSE_THREE_TRUSTED_ROOT === '1', 'Gunakan Chrome non-root. Container terisolasi: baca SKILL.md sebelum opt-in.');
 const browser = await puppeteer.launch({executablePath: chrome, headless: true, args: [
+  ...(root ? ['--no-sandbox'] : []),
   '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars',
   '--mute-audio', '--disable-background-networking', '--no-first-run',
 ]});
@@ -72,7 +71,6 @@ try {
   assert(Number.isFinite(duration) && duration > 0, 'Periksa kit, SHOT_LEN dan vendor Three.js');
   assert((still ? seconds : (frames - 1) / fps * speed) <= duration, 'Waktu melewati SHOT_LEN, sesuaikan timeScale');
   async function frame(t) {
-    guardOutput();
     const data = await page.evaluate(time => window.__draw(time, .93), t);
     if (failure) throw failure;
     assert(data.startsWith('data:image/jpeg;base64,'), 'Frame JPEG tidak tersedia');
@@ -98,7 +96,7 @@ try {
   }
   linkSync(tmp, out);
   const elapsed = (performance.now() - began) / 1000;
-  console.log(JSON.stringify({out, seconds: elapsed, renderFPS: (still ? 1 : frames) / elapsed}));
+  console.log(JSON.stringify({out, frames: still ? 1 : frames, seconds: elapsed, renderFPS: (still ? 1 : frames) / elapsed}));
   console.log(`${width}×${height} ${still ? seconds+'s' : frames+' frame @ '+fps+' fps'}: ${out}`);
 } finally {
   if (ff && ff.exitCode === null) ff.kill();

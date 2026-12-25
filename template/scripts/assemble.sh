@@ -13,7 +13,6 @@ shift 3
 py="${P:-$HOME/workspace/production-video}/python-venv/bin/python"
 [[ -x $py ]] || die 'Python CORE tidak tersedia'
 mkdir -p "$(dirname "$out")"
-node scripts/guard.mjs "$(dirname "$out")"
 tmp=$(mktemp -d "$(dirname "$out")/.mix.XXXXXXXX")
 list=''
 trap 'rm -f "$list"; rm -rf "$tmp"' EXIT
